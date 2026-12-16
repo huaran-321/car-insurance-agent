@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>B 交易核心 · 模拟前端</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --panel:#fff; --line:#e4e7ec; --text:#1f2328; --muted:#6b7280;
+    --accent:#2563eb; --accent-weak:#eff4ff; --ok:#059669; --warn:#d97706; --err:#dc2626;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 20px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+  header h1{font-size:16px;margin:0;font-weight:650}
+  header .sp{flex:1}
+  header .api{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+  input,select,button{font:inherit;color:inherit}
+  input[type=text],input[type=number],input[type=date],select{
+    width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff}
+  input:focus,select:focus{outline:2px solid var(--accent-weak);border-color:var(--accent)}
+  #base{width:220px;padding:5px 8px;border:1px solid var(--line);border-radius:7px}
+  button{padding:6px 12px;border:1px solid var(--line);background:#fff;border-radius:7px;cursor:pointer}
+  button:hover{border-color:#c9cfd8;background:#fafbfc}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{background:#1d4ed8}
+  button.ghost{background:transparent}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  main{display:grid;grid-template-columns:370px minmax(0,1fr) 330px;gap:14px;padding:14px 20px 40px;align-items:start}
+  @media (max-width:1180px){main{grid-template-columns:1fr}.logwrap{order:3}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+  .panel h2{font-size:13px;margin:16px 0 8px;color:var(--muted);font-weight:600;letter-spacing:.02em}
+  .panel h2:first-child{margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  label.f{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+  .checks{display:grid;gap:6px}
+  .checks label{display:flex;align-items:center;gap:6px;font-size:13px}
+  .checks .amt{width:96px;margin-left:auto}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+  .actions button{width:100%}
+  .chain{margin-top:8px;grid-template-columns:1fr 1fr}
+  .runall{width:100%;margin-top:10px;background:#111827;border-color:#111827;color:#fff}
+  .runall:hover{background:#000}
+  .strip{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;font-size:12px}
+  .chip{padding:2px 8px;border-radius:999px;background:#f0f2f5;color:var(--muted);border:1px solid var(--line)}
+  .chip.on{background:var(--accent-weak);border-color:#c7d7fe;color:#1e40af}
+  .badge{font-size:12px;padding:2px 8px;border-radius:999px;background:#f0f2f5;color:var(--muted);border:1px solid var(--line)}
+  .badge.ok{background:#ecfdf5;border-color:#a7f3d0;color:#047857}
+  .badge.err{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+  .card{border:1px solid var(--line);border-radius:9px;padding:12px;margin-bottom:12px;background:#fff}
+  .card h3{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:8px}
+  .card h3 .tag{font-size:11px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #f0f1f3;vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12px}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr.best td{background:#f0fdf4}
+  .muted{color:var(--muted);font-size:12px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
+  .kv .k{color:var(--muted)}
+  .total{display:flex;align-items:baseline;gap:8px;margin:10px 0 4px}
+  .total b{font-size:22px;font-variant-numeric:tabular-nums}
+  .status{font-weight:600}
+  .status.pass{color:var(--ok)} .status.need_inspection{color:var(--warn)} .status.fail{color:var(--err)}
+  .logwrap{position:sticky;top:70px}
+  #log{max-height:calc(100vh - 160px);overflow:auto;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+  .logitem{border-bottom:1px dashed #eceff3;padding:5px 0}
+  .logitem .row{display:flex;gap:6px;align-items:baseline}
+  .logitem .m{font-weight:700;color:var(--accent)}
+  .logitem .t{color:var(--muted);margin-left:auto}
+  .logitem .p{color:#374151;word-break:break-all}
+  .logitem.bad .m{color:var(--err)}
+  .empty{color:var(--muted);font-size:13px;padding:24px 0;text-align:center}
+  #toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:99;display:grid;gap:6px}
+  .msg{padding:8px 14px;border-radius:8px;background:#111827;color:#fff;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.15)}
+  .msg.err{background:#b91c1c}
+  a{color:var(--accent)}
+  code{background:#f3f4f6;padding:1px 5px;border-radius:5px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>B 交易核心 · 模拟前端</h1>
+  <span class="badge" id="ping">未连接</span>
+  <span class="sp"></span>
+  <div class="api">
+    API <input id="base" value="">
+    <button id="btnPing" class="ghost">健康检查</button>
+    <button id="btnSeedHint" class="ghost" title="查看保单列表接口是否可用">保单列表</button>
+    <button id="btnDrafts" class="ghost" title="报价只写暂存，支付成功才收口">暂存统计</button>
+  </div>
+</header>
+
+<div id="toast"></div>
+
+<main>
+  <!-- ================= 左：输入 ================= -->
+  <section class="panel">
+    <h2>1. 车辆</h2>
+    <div class="grid2">
+      <div><label class="f">车牌</label><input id="plate" type="text" value="冀A88888"></div>
+      <div><label class="f">品牌型号</label><input id="model" type="text" value="大众朗逸"></div>
+      <div><label class="f">注册日期</label><input id="regdate" type="date" value="2021-06-15"></div>
+      <div><label class="f">座位数</label><input id="seats" type="number" value="5" min="1" max="60"></div>
+      <div><label class="f">购置价（元）</label><input id="price" type="number" value="120000" step="1000"></div>
+      <div><label class="f">排量（0.1L：16=1.6L）</label><input id="disp" type="number" value="16"></div>
+      <div><label class="f">使用性质</label>
+        <select id="nature">
+          <option>家庭自用</option><option>企业非营业</option><option>营运</option>
+          <option>网约</option><option>出租</option><option>货运</option>
+        </select>
+      </div>
+      <div><label class="f">新能源</label>
+        <select id="nev"><option value="false">否</option><option value="true">是</option></select>
+      </div>
+    </div>
+
+    <h2>2. 险种方案</h2>
+    <div class="checks" id="covs">
+      <label><input type="checkbox" data-code="jqx" checked>交强险（自动代收车船税）</label>
+      <label><input type="checkbox" data-code="szx" checked>三者险
+        <select class="amt" data-amount-for="szx">
+          <option value="1000000">100万</option>
+          <option value="2000000" selected>200万</option>
+          <option value="3000000">300万</option>
+          <option value="5000000">500万</option>
+        </select>
+      </label>
+      <label><input type="checkbox" data-code="csx" checked>车损险（按折旧后车价）</label>
+      <label><input type="checkbox" data-code="zwx">座位险
+        <select class="amt" data-amount-for="zwx">
+          <option value="10000">每座1万</option><option value="50000">每座5万</option>
+          <option value="100000" selected>每座10万</option>
+        </select>
+      </label>
+      <label><input type="checkbox" data-code="ybw_szx">医保外医疗（三者）</label>
+      <label><input type="checkbox" data-code="hhx">划痕险</label>
+      <label><input type="checkbox" data-code="dbx">代步车</label>
+      <label><input type="checkbox" data-code="zzfw">增值服务包</label>
+    </div>
+
+    <h2>3. 保司与起保日</h2>
+    <div style="display:grid;gap:8px">
+      <div><label class="f">保险公司</label><select id="insurer"></select></div>
+      <div><label class="f">起保日期（今天 ~ 今天+90 天）</label><input id="startdate" type="date"></div>
+    </div>
+
+    <div class="actions">
+      <button id="btnHistory">查去年保单</button>
+      <button id="btnCompare">多保司比价</button>
+    </div>
+    <div class="actions" style="grid-template-columns:1fr">
+      <button id="btnQuote" class="primary">正式报价（生成 quote_id）</button>
+    </div>
+    <div class="actions chain">
+      <button id="btnUw">提交核保</button>
+      <button id="btnOrder">下单（锁价）</button>
+    </div>
+    <div class="actions chain">
+      <button id="btnPay">模拟支付成功</button>
+      <button id="btnPolicy">取保单</button>
+    </div>
+    <button id="btnAll" class="runall" title="报价 → 核保 → 下单 → 支付 → 保单">▶ 一键跑完整流程（5 步）</button>
+
+    <div class="strip" id="strip">
+      <span class="chip" id="c-quote">报价 <b>—</b></span>
+      <span class="chip" id="c-uw">核保 <b>—</b></span>
+      <span class="chip" id="c-order">订单 <b>—</b></span>
+      <span class="chip" id="c-policy">保单 <b>—</b></span>
+    </div>
+  </section>
+
+  <!-- ================= 中：结果 ================= -->
+  <section class="panel">
+    <h2 style="margin-top:0">结果（接口原样返回，已解信封）</h2>
+    <div id="result"><div class="empty">点左边的按钮开始。建议顺序：查去年保单 → 比价 → 正式报价 → 核保 → 下单 → 支付 → 保单。</div></div>
+  </section>
+
+  <!-- ================= 右：请求日志 ================= -->
+  <aside class="panel logwrap">
+    <h2 style="margin-top:0">请求日志 <span class="muted" id="logcount"></span></h2>
+    <div id="log"><div class="muted">每次调用的方法 / 路径 / 耗时 / 结果码都会记在这里。</div></div>
+  </aside>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const state = { quote: null, uw: null, order: null, policy: null, sessionId: "demo_" + Date.now().toString(36) };
+
+  /* ---------- 基础工具 ---------- */
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const money = (v) => (v === null || v === undefined || v === "") ? "—" : Number(v).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const wan = (v) => {
+    if (!v) return "—";
+    const n = Number(v) / 10000;
+    return (Number.isInteger(n) ? String(n) : n.toFixed(1)) + "万";
+  };
+  const dstr = (d) => d.toISOString().slice(0, 10);
+
+  function toast(msg, isErr = false) {
+    const el = document.createElement("div");
+    el.className = "msg" + (isErr ? " err" : "");
+    el.textContent = msg;
+    $("toast").appendChild(el);
+    setTimeout(() => el.remove(), isErr ? 6000 : 2600);
+  }
+
+  function log(method, path, ms, ok, summary) {
+    const box = $("log");
+    if (box.querySelector(".muted")) box.innerHTML = "";
+    const item = document.createElement("div");
+    item.className = "logitem" + (ok ? "" : " bad");
+    item.innerHTML = `<div class="row"><span class="m">${esc(method)}</span>
+      <span class="p">${esc(path)}</span><span class="t">${ms}ms</span></div>
+      <div class="muted">${ok ? "" : "✗ "}${esc(summary)}</div>`;
+    box.prepend(item);
+    $("logcount").textContent = `(${box.children.length})`;
+  }
+
+  async function api(method, path, body) {
+    const base = $("base").value.replace(/\/+$/, "");
+    const t0 = performance.now();
+    let resp;
+    try {
+      resp = await fetch(base + path, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch (e) {
+      log(method, path, Math.round(performance.now() - t0), false, "网络失败：" + e.message);
+      throw new Error("连不上 " + base + "，确认服务已启动");
+    }
+    const ms = Math.round(performance.now() - t0);
+    const text = await resp.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch (_) { /* 非 JSON（PDF） */ }
+    const ok = resp.ok && json && json.code === 0;
+    log(method, path, ms, ok, json ? (json.code === 0 ? "code 0 · ok" : `code ${json.code} · ${json.msg}`) : `HTTP ${resp.status}`);
+    if (!ok) throw new Error((json && json.msg) || `HTTP ${resp.status}`);
+    return json.data;
+  }
+
+  function show(html, scroll = true) {
+    const box = $("result");
+    if (box.querySelector(".empty")) box.innerHTML = "";
+    const div = document.createElement("div");
+    div.innerHTML = html;
+    box.prepend(div.firstElementChild);
+    if (scroll) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  /* ---------- 表单 -> 请求体 ---------- */
+  function planItems() {
+    const out = [];
+    document.querySelectorAll("#covs input[type=checkbox]").forEach((cb) => {
+      if (!cb.checked) return;
+      const item = { code: cb.dataset.code };
+      const sel = document.querySelector(`select[data-amount-for="${cb.dataset.code}"]`);
+      if (sel) item.amount = Number(sel.value);
+      out.push(item);
+    });
+    return out;
+  }
+
+  function payload() {
+    const v = {
+      plate: $("plate").value.trim(),
+      model: $("model").value.trim(),
+      register_date: $("regdate").value || undefined,
+      seat_count: Number($("seats").value) || 5,
+      purchase_price: Number($("price").value) || undefined,
+      displacement: Number($("disp").value) || undefined,
+      use_nature: $("nature").value,
+      is_new_energy: $("nev").value === "true",
+    };
+    return {
+      vehicle: v,
+      plan_items: planItems(),
+      insurer_id: $("insurer").value,
+      start_date: $("startdate").value,
+      session_id: state.sessionId,
+      holder: { name: "张伟", id_number: "130102199001011234", phone: "13812345678" },
+    };
+  }
+
+  /* ---------- 渲染 ---------- */
+  function renderHistory(d) {
+    if (!d || !d.found) return `<div class="card"><h3>去年保单 <span class="tag">未命中</span></h3>
+      <div class="muted">这辆车在种子数据里没有历史保单（试试 冀A88888 / 冀A66666 / 冀A00001）。</div></div>`;
+    const ly = d.last_year || {};
+    const lapse = d.lapse || {};
+    return `<div class="card"><h3>去年保单 <span class="tag">命中</span></h3>
+      <div class="kv">
+        <span class="k">车牌</span><span>${esc(d.plate || ly.plate || $("plate").value)}</span>
+        <span class="k">上年保司</span><span>${esc(ly.insurer || ly.insurer_id || "—")}</span>
+        <span class="k">上年保单号</span><span><code>${esc(ly.policy_no || "—")}</code></span>
+        <span class="k">出险次数</span><span>${esc(ly.claims ?? 0)} 次</span>
+        <span class="k">NCD</span><span>${esc(ly.ncd ?? "—")}</span>
+        <span class="k">到期日</span><span>${esc((ly.expired_date || "").slice(0, 10) || "—")}</span>
+        <span class="k">脱保判定</span><span>${lapse.needs_inspection ? "⚠️ " : ""}${esc(lapse.text || "—")}</span>
+      </div>
+      ${d.suggestion ? `<div class="muted" style="margin-top:8px">建议方案：${esc((d.suggestion.items || []).map((i) => i.coverage).join(" + "))}，意向保司 ${esc(d.suggestion.insurer_id || "—")}</div>` : ""}
+      ${d.ncd_text ? `<div class="muted">${esc(d.ncd_text)}</div>` : ""}
+    </div>`;
+  }
+
+  function renderCompare(d) {
+    const rows = (d.quotes || []).map((q) => `<tr class="${q.is_lowest ? "best" : ""}">
+      <td class="num">${esc(q.rank)}</td>
+      <td>${esc(q.insurer?.name || q.insurer?.id)}${q.is_lowest ? ' <span class="badge ok">最低</span>' : ""}</td>
+      <td class="num">${money(q.total)}</td>
+      <td class="num">${money(q.premium_breakdown?.jqx)}</td>
+      <td class="num">${money(q.premium_breakdown?.commercial)}</td>
+      <td class="num">${money(q.premium_breakdown?.tax)}</td>
+      <td><button class="ghost" data-pick="${esc(q.insurer?.id)}">选这家</button></td>
+    </tr>`).join("");
+    return `<div class="card"><h3>多保司比价 <span class="tag">${esc(d.count)} 家</span></h3>
+      <table><thead><tr><th class="num">#</th><th>保司</th><th class="num">合计</th>
+      <th class="num">交强</th><th class="num">商业</th><th class="num">车船税</th><th></th></tr></thead>
+      <tbody>${rows}</tbody></table>
+      <div class="muted" style="margin-top:8px">价差来自各家自主定价系数（0.66~1.18），同一份方案可复现。
+      ${(d.failed || []).length ? "失败：" + d.failed.map((f) => esc(f.insurer_id) + " " + esc(f.msg)).join("；") : ""}</div>
+    </div>`;
+  }
+
+  function renderQuote(d) {
+    const items = (d.items || []).map((it) => `<tr>
+      <td>${esc(it.coverage)}<div class="muted">${esc(it.code)}</div></td>
+      <td class="num">${it.amount ? wan(it.amount) : "—"}</td>
+      <td class="num">${money(it.premium)}</td>
+      <td class="muted">${esc(it.note || "")}</td>
+    </tr>`).join("");
+    const f = d.calc?.factors || {};
+    const chips = Object.keys(f).map((k) => `<span class="chip">${esc(k)} <b>${esc(f[k])}</b></span>`).join("");
+    const notes = (d.calc?.notes || []).map((n) => `<li>${esc(n)}</li>`).join("");
+    const stLabel = d.status === "draft" ? "暂存·未支付" : (d.status || "");
+    return `<div class="card"><h3>报价单 <span class="tag">${esc(d.insurer?.name || d.insurer?.id)}</span>
+      <span class="tag">有效期至 ${esc((d.valid_until || "").slice(0, 19).replace("T", " "))}</span>
+      <span class="badge ${d.status === "draft" ? "" : "ok"}" data-quote-badge>${esc(stLabel)}</span></h3>
+      <div class="muted">quote_id <code>${esc(d.quote_id)}</code> · 起保 ${esc((d.start_date || "").slice(0, 10))}</div>
+      <table style="margin-top:8px"><thead><tr><th>险种</th><th class="num">保额</th><th class="num">保费(元)</th><th>计算说明</th></tr></thead>
+      <tbody>${items}</tbody></table>
+      <div class="total"><span class="muted">合计</span><b>${money(d.total)}</b><span class="muted">元</span>
+        <span class="muted" style="margin-left:auto">交强 ${money(d.premium_breakdown?.jqx)} · 商业 ${money(d.premium_breakdown?.commercial)} · 税 ${money(d.premium_breakdown?.tax)}</span></div>
+      <div class="strip">${chips}</div>
+      ${notes ? `<div class="muted" style="margin-top:8px">为什么这个价：</div><ul class="muted" style="margin:4px 0 0 18px">${notes}</ul>` : ""}
+    </div>`;
+  }
+
+  function renderUW(d) {
+    const checks = (d.checks || []).map((c) => `<tr>
+      <td>${c.passed ? "✅" : "❌"}</td>
+      <td>${esc(c.rule || "")}</td>
+      <td class="muted">${esc(c.msg || c.message || "")}</td></tr>`).join("");
+    const mats = (d.required_materials || []).map((m) => `<li>${esc(m.label || m.code || JSON.stringify(m))}</li>`).join("");
+    return `<div class="card"><h3>核保结果 <span class="status ${esc(d.status)}">${esc(d.status)}</span>
+      <span class="tag">${esc(d.underwriting_id)}</span></h3>
+      ${d.reason ? `<div class="muted">${esc(d.reason)} ${d.reason_code ? "（" + esc(d.reason_code) + "）" : ""}</div>` : ""}
+      ${checks ? `<table style="margin-top:8px"><thead><tr><th></th><th>规则</th><th>说明</th></tr></thead><tbody>${checks}</tbody></table>` : ""}
+      ${mats ? `<div class="muted" style="margin-top:8px">需要补的材料：</div><ul class="muted">${mats}</ul>` : ""}
+      ${d.manual_review ? `<div class="muted" style="margin-top:6px">⚠️ 已进入人工复核队列（高龄车主抽检）</div>` : ""}
+    </div>`;
+  }
+
+  function renderOrder(d) {
+    return `<div class="card"><h3>订单（已锁价） <span class="tag">${esc(d.status)}</span></h3>
+      <div class="kv">
+        <span class="k">order_id</span><span><code>${esc(d.order_id)}</code></span>
+        <span class="k">金额</span><span><b>${money(d.amount)}</b> 元</span>
+        <span class="k">支付页</span><span>${d.payment_url ? `<a href="${esc(d.payment_url)}" target="_blank" rel="noreferrer">${esc(d.payment_url)}</a>` : "—"}</span>
+        <span class="k">pay_token</span><span><code>${esc(d.pay_token || "—")}</code></span>
+      </div>
+      <div class="muted" style="margin-top:6px">同一报价重复下单返回同一单（quote_id 唯一约束），不会重复扣款。</div>
+    </div>`;
+  }
+
+  function renderPay(d) {
+    return `<div class="card"><h3>支付完成 <span class="badge ok">paid</span></h3>
+      <div class="kv">
+        <span class="k">保单号</span><span><b>${esc(d.policy_no || "—")}</b></span>
+        <span class="k">金额</span><span>${money(d.amount)} 元</span>
+        <span class="k">PDF</span><span>${d.pdf_url ? `<a href="${esc(d.pdf_url)}" target="_blank" rel="noreferrer">下载保单 PDF</a>` : "—"}</span>
+        ${d.idempotent ? '<span class="k">幂等</span><span>重复回调，返回首次结果</span>' : ""}
+        ${typeof d.drafts_purged === "number" ? `<span class="k">收口</span><span>清理同车暂存报价 <b>${d.drafts_purged}</b> 条（只保留这一单）</span>` : ""}
+      </div>
+    </div>`;
+  }
+
+  function renderPolicy(d) {
+    const items = (d.items || []).map((it) => `<tr><td>${esc(it.coverage)}</td>
+      <td class="num">${it.amount ? wan(it.amount) : "—"}</td><td class="num">${money(it.premium)}</td>
+      <td class="muted">${esc(it.note || "")}</td></tr>`).join("");
+    const period = d.period || {};
+    const prem = d.premium || {};
+    return `<div class="card"><h3>保单明细 <span class="tag">${esc(d.policy_no)}</span>
+      <span class="badge ok">${esc(d.status || "issued")}</span></h3>
+      <div class="kv">
+        <span class="k">车牌</span><span>${esc((d.vehicle || {}).plate || "—")} · ${esc((d.vehicle || {}).model || "—")}</span>
+        <span class="k">投保人</span><span>${esc((d.holder || {}).name || "—")}</span>
+        <span class="k">被保险人</span><span>${esc((d.insured || {}).name || "—")}</span>
+        <span class="k">承保</span><span>${esc((d.insurer || {}).name || "—")}</span>
+        <span class="k">保险期间</span><span>${esc((period.start_at || "").slice(0, 10))} ~ ${esc((period.end_at || "").slice(0, 10))}（${esc(period.days || "—")} 天）</span>
+        <span class="k">保费合计</span><span><b>${money(prem.total)}</b> 元
+          <span class="muted">（交强 ${money(prem.jqx)} · 商业 ${money(prem.commercial)} · 税 ${money(prem.tax)}）</span></span>
+        <span class="k">PDF</span><span>${d.pdf_url ? `<a href="${esc(d.pdf_url)}" target="_blank" rel="noreferrer">下载保单 PDF</a>` : "—"}</span>
+      </div>
+      <table style="margin-top:8px"><thead><tr><th>险种</th><th class="num">保额</th><th class="num">保费</th><th>说明</th></tr></thead><tbody>${items}</tbody></table>
+      ${(d.special_terms || []).length ? `<div class="muted" style="margin-top:8px">${esc((d.special_terms || []).join("；"))}</div>` : ""}
+    </div>`;
+  }
+
+  function paintStrip() {
+    const set = (id, text, on) => { const el = $(id); el.classList.toggle("on", !!on);
+      el.innerHTML = text.split(" ")[0] + " <b>" + (text.split(" ")[1] || "—") + "</b>"; };
+    set("c-quote", state.quote ? "报价 " + state.quote.quote_id.slice(0, 10) + "…" : "报价 —", !!state.quote);
+    set("c-uw", state.uw ? "核保 " + state.uw.status : "核保 —", !!state.uw);
+    set("c-order", state.order ? "订单 " + state.order.status : "订单 —", !!state.order);
+    set("c-policy", state.policy ? "保单 " + state.policy.policy_no : "保单 —", !!state.policy);
+  }
+
+  /* ---------- 动作 ---------- */
+  async function ping() {
+    try {
+      const d = await api("GET", "/healthz");
+      $("ping").className = "badge ok";
+      $("ping").textContent = "已连接 · " + (d.module || "trade") + " " + (d.version || "");
+      toast("服务正常");
+    } catch (e) {
+      $("ping").className = "badge err";
+      $("ping").textContent = "连接失败";
+      toast(e.message, true);
+    }
+  }
+
+  async function doHistory() {
+    const plate = encodeURIComponent($("plate").value.trim());
+    const d = await api("GET", `/api/vehicles/history?plate=${plate}`);
+    show(renderHistory(d));
+  }
+
+  async function doCompare() {
+    const body = payload();
+    // 先比价：故意不带 insurer_id —— 比价的保司由服务器逐家注入，传了也会被覆盖
+    delete body.insurer_id;
+    const d = await api("POST", "/api/quote/compare", body);
+    show(renderCompare(d));
+  }
+
+  async function doQuote() {
+    const body = payload();
+    const d = await api("POST", "/api/quote/calculate", body);
+    state.quote = d; state.uw = null; state.order = null; state.policy = null;
+    show(renderQuote(d)); paintStrip();
+  }
+
+  async function doUw() {
+    if (!state.quote) throw new Error("先正式报价，拿到 quote_id");
+    const d = await api("POST", "/api/underwriting/submit", { quote_id: state.quote.quote_id, session_id: state.sessionId });
+    state.uw = d;
+    show(renderUW(d)); paintStrip();
+  }
+
+  async function doOrder() {
+    if (!state.quote) throw new Error("先正式报价");
+    if (state.uw && state.uw.status === "fail") throw new Error("核保未通过，不能下单");
+    const body = { quote_id: state.quote.quote_id, session_id: state.sessionId };
+    if (state.uw) body.underwriting_id = state.uw.underwriting_id;
+    const d = await api("POST", "/api/orders", body);
+    state.order = d;
+    show(renderOrder(d)); paintStrip();
+  }
+
+  async function doPay() {
+    if (!state.order) throw new Error("先下单，拿到 pay_token");
+    const d = await api("POST", "/api/payment/callback", {
+      order_id: state.order.order_id, status: "success", token: state.order.pay_token, channel: "mock",
+    });
+    if (d.pdf_url) state.policy = d;
+    show(renderPay(d)); paintStrip();
+    // 报价卡还挂在上方，状态同步成"已支付"，避免与支付卡自相矛盾
+    const badge = document.querySelector("[data-quote-badge]");
+    if (badge) { badge.textContent = "已支付"; badge.className = "badge ok"; }
+  }
+
+  async function doPolicy() {
+    if (!state.order) throw new Error("先下单");
+    const d = await api("GET", `/api/policies/${state.order.order_id}`);
+    state.policy = d;
+    show(renderPolicy(d)); paintStrip();
+  }
+
+  async function runAll() {
+    const btn = $("btnAll");
+    btn.disabled = true; btn.textContent = "跑流程中…";
+    try {
+      await doHistory();
+      await doCompare();
+      await doQuote();
+      await doUw();
+      if (state.uw && state.uw.status === "fail") { toast("核保被拒，流程停在这里（这是业务正确，不是 bug）", true); return; }
+      await doOrder();
+      await doPay();
+      await doPolicy();
+      toast("全流程通过：报价 → 核保 → 下单 → 支付 → 保单");
+    } catch (e) {
+      toast(e.message, true);
+    } finally {
+      btn.disabled = false; btn.textContent = "▶ 一键跑完整流程（5 步）";
+    }
+  }
+
+  /* ---------- 事件 ---------- */
+  const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, true); } };
+
+  document.addEventListener("click", (e) => {
+    const pick = e.target.closest("[data-pick]");
+    if (pick) { $("insurer").value = pick.dataset.pick; toast("已选 " + pick.dataset.pick + "，可以正式报价"); }
+  });
+
+  $("btnPing").onclick = guard(ping);
+  $("btnHistory").onclick = guard(doHistory);
+  $("btnCompare").onclick = guard(doCompare);
+  $("btnQuote").onclick = guard(doQuote);
+  $("btnUw").onclick = guard(doUw);
+  $("btnOrder").onclick = guard(doOrder);
+  $("btnPay").onclick = guard(doPay);
+  $("btnPolicy").onclick = guard(doPolicy);
+  $("btnAll").onclick = runAll;
+  $("btnDrafts").onclick = guard(async () => {
+    const d = await api("GET", "/api/trade/quotes/stats");
+    const by = d.by_status || {};
+    toast(`报价单 ${d.total} 条：暂存 ${by.draft || 0} · 已下单 ${by.ordered || 0} · 已过期 ${by.expired || 0}｜TTL ${d.ttl_hours}h`);
+  });
+
+  $("btnSeedHint").onclick = guard(async () => {
+    const d = await api("GET", "/api/policies");
+    const n = (d.items || d.list || []).length;
+    toast(`保单列表接口正常，当前 ${n} 条`);
+  });
+
+  /* ---------- 初始化 ---------- */
+  (async () => {
+    $("base").value = location.origin.startsWith("http") ? location.origin : "http://127.0.0.1:8000";
+    const t = new Date(); t.setDate(t.getDate() + 1);
+    $("startdate").value = dstr(t);
+
+    try {
+      const d = await api("GET", "/api/insurers");
+      const items = d.items || d || [];
+      $("insurer").innerHTML = items.map((i) => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("");
+      const picc = items.find((i) => i.id === "picc");
+      if (picc) $("insurer").value = "picc";
+      $("ping").className = "badge ok";
+      $("ping").textContent = `已连接 · ${items.length} 家保司`;
+    } catch (e) {
+      $("ping").className = "badge err";
+      $("ping").textContent = "连接失败";
+    }
+    paintStrip();
+  })();
+})();
+</script>
+</body>
+</html>
